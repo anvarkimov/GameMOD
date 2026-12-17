@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <title>GameMOD</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-theme="red">
+  <div class="bg-glow"></div>
+
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="-50 -50 100 100" aria-hidden="true">
+        <circle r="44" class="logo-ring"/>
+        <g class="logo-fan" id="logoFan"></g>
+        <circle r="8" class="logo-hub"/>
+      </svg>
+      <div>
+        <div class="title">GameMOD</div>
+        <div class="subtitle" data-i18n="subtitle"></div>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <button class="update-pill" id="updatePill" hidden></button>
+      <button class="icon-btn" id="openSettings" data-i18n-title="settings">
+        <svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <button class="gm" id="gm">
+      <span class="gm-icon">
+        <svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.8 4a2.6 2.6 0 0 1-4.5 1.2L14.8 16H9.2l-1.8 2.2A2.6 2.6 0 0 1 2.9 17l-.8-4A5 5 0 0 1 7 7zm1 3v1.5H6.5v1.5H8v1.5h1.5V13H11v-1.5H9.5V10H8zm7.8.6a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>
+      </span>
+      <span class="gm-text">
+        <span class="gm-title">GAME MODE</span>
+        <span class="gm-sub" id="gmSub"></span>
+      </span>
+      <span class="gm-state" id="gmState"></span>
+    </button>
+  </section>
+
+  <main class="grid">
+    <!-- Видеокарта -->
+    <section class="card gpu-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title" data-i18n="gpu"></div>
+          <div class="card-sub" id="gpuName">—</div>
+        </div>
+        <button class="photo" id="photoBtn">
+          <img id="gpuPhoto" alt="">
+          <span class="photo-empty" data-i18n="photo"></span>
+        </button>
+      </div>
+
+      <div class="gpu-visual">
+        <svg id="gpuSvg" viewBox="0 0 640 230"></svg>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><span class="k" data-i18n="clock"></span><span class="v" id="sClock">—</span></div>
+        <div class="stat"><span class="k" data-i18n="load"></span><span class="v" id="sLoad">—</span></div>
+        <div class="stat"><span class="k" data-i18n="temp"></span><span class="v" id="sTemp">—</span></div>
+        <div class="stat"><span class="k">Hot Spot</span><span class="v" id="sHot">—</span></div>
+        <div class="stat"><span class="k" data-i18n="memory"></span><span class="v" id="sMem">—</span></div>
+        <div class="stat"><span class="k" data-i18n="power"></span><span class="v" id="sPow">—</span></div>
+      </div>
+
+      <div class="fan-chips" id="gpuFanChips"></div>
+      <div class="control" id="gpuControl" data-group="gpu"></div>
+    </section>
+
+    <!-- Корпус -->
+    <section class="card case-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title" data-i18n="caseFans"></div>
+          <div class="card-sub" data-i18n="caseSub"></div>
+        </div>
+      </div>
+      <div class="tiles" id="caseTiles"></div>
+      <div class="control" id="caseControl" data-group="case"></div>
+    </section>
+
+    <!-- Андервольт -->
+    <section class="card uv-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title"><span data-i18n="undervolt"></span> <span class="muted">(GPU)</span></div>
+          <div class="card-sub" data-i18n="uvSub"></div>
+        </div>
+        <label class="switch-row">
+          <input type="checkbox" id="uvEnabled"><span class="switch"></span>
+        </label>
+      </div>
+      <div class="uv-row">
+        <div class="num">
+          <span class="k" data-i18n="offset"></span>
+          <div class="num-box">
+            <button data-step="-15" data-for="uvOffset">−</button>
+            <input type="number" id="uvOffset" min="-300" max="300" step="15">
+            <span class="unit">MHz</span>
+            <button data-step="15" data-for="uvOffset">+</button>
+          </div>
+        </div>
+        <div class="num">
+          <span class="k" data-i18n="maxClock"></span>
+          <div class="num-box">
+            <button data-step="-15" data-for="uvMax">−</button>
+            <input type="number" id="uvMax" min="600" max="2200" step="15">
+            <span class="unit">MHz</span>
+            <button data-step="15" data-for="uvMax">+</button>
+          </div>
+        </div>
+        <div class="uv-status" id="uvStatus">—</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot" data-i18n="footer"></footer>
+
+  <!-- Созламалар -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="card-title" data-i18n="settings"></div>
+      <button class="icon-btn" id="closeSettings">✕</button>
+    </div>
+
+    <div class="set-group">
+      <div class="set-label" data-i18n="language"></div>
+      <div class="langs" id="langs">
+        <button data-lang="uz">Ўзбекча</button>
+        <button data-lang="ru">Русский</button>
+        <button data-lang="en">English</button>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <div class="set-label" data-i18n="theme"></div>
+      <div class="themes" id="themes">
+        <button data-theme="red" data-i18n-title="themeRed"></button>
+        <button data-theme="cyan" data-i18n-title="themeCyan"></button>
+        <button data-theme="green" data-i18n-title="themeGreen"></button>
+        <button data-theme="purple" data-i18n-title="themePurple"></button>
+        <button data-theme="orange" data-i18n-title="themeOrange"></button>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <label class="switch-row set-row">
+        <span><span data-i18n="autostart"></span><small data-i18n="autostartHint"></small></span>
+        <input type="checkbox" id="autostart"><span class="switch"></span>
+      </label>
+    </div>
+
+    <div class="set-group">
+      <div class="set-label" data-i18n="gpuPicture"></div>
+      <div class="set-sub" data-i18n="fanCountLabel"></div>
+      <div class="langs" id="fanCount">
+        <button data-count="auto" data-i18n="auto"></button>
+        <button data-count="2">2</button>
+        <button data-count="3">3</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="pickImage" data-i18n="photoSet"></button>
+        <button class="btn ghost" id="clearImage" data-i18n="photoClear"></button>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <div class="set-label" data-i18n="updates"></div>
+      <div class="set-sub" id="versionLine"></div>
+      <label class="switch-row set-row">
+        <span data-i18n="autoUpdate"></span>
+        <input type="checkbox" id="autoUpdate"><span class="switch"></span>
+      </label>
+      <div class="update-box" id="updateBox"></div>
+      <div class="progress" id="updateProgress" hidden><div></div></div>
+      <div class="btn-row">
+        <button class="btn" id="checkUpdate" data-i18n="checkNow"></button>
+        <button class="btn primary" id="installUpdate" hidden></button>
+      </div>
+      <button class="link" id="openRepo">GitHub ↗</button>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

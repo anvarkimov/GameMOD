@@ -1,0 +1,35 @@
+# "v1.2.0" каби тег юборилганда дастурни йиғиб, GitHub Release'га zip қилиб қўяди.
+# GameMOD ичидаги янгиланиш текширувчиси шу zip'ни юклаб олади.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          dotnet publish GameMOD.csproj -c Release -r win-x64 --self-contained false -o out -p:Version=$version
+          Compress-Archive -Path out\* -DestinationPath "GameMOD-$version-win-x64.zip"
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          gh release create "${{ github.ref_name }}" "GameMOD-$version-win-x64.zip" --title "GameMOD $version" --generate-notes
