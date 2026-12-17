@@ -13,9 +13,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
@@ -25,6 +25,8 @@ jobs:
           $version = "${{ github.ref_name }}".TrimStart('v')
           dotnet publish GameMOD.csproj -c Release -r win-x64 --self-contained false -o out -p:Version=$version
           Compress-Archive -Path out\* -DestinationPath "GameMOD-$version-win-x64.zip"
+          $hash = (Get-FileHash "GameMOD-$version-win-x64.zip" -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Path "GameMOD-$version-win-x64.zip.sha256" -Value "$hash  GameMOD-$version-win-x64.zip"
 
       - name: Create release
         shell: pwsh
@@ -32,4 +34,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
-          gh release create "${{ github.ref_name }}" "GameMOD-$version-win-x64.zip" --title "GameMOD $version" --generate-notes
+          gh release create "${{ github.ref_name }}" "GameMOD-$version-win-x64.zip" "GameMOD-$version-win-x64.zip.sha256" --title "GameMOD $version" --generate-notes

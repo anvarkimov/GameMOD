@@ -31,7 +31,6 @@ public sealed class Updater
     public DateTime? LastCheck { get; private set; }
 
     private string? _assetUrl;
-    private string? _assetDigest;
 
     public event Action? Changed;
 
@@ -60,45 +59,49 @@ public sealed class Updater
         Changed?.Invoke();
     }
 
-    /// <summary>Охирги релизни текширади. true — янги версия бор.</summary>
+    // Редиректга эргашмайдиган клиент: github.com/.../releases/latest → .../releases/tag/vX.Y.Z
+    private static readonly HttpClient NoRedirect = CreateNoRedirect();
+
+    private static HttpClient CreateNoRedirect()
+    {
+        var h = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd($"GameMOD-updater/{ReadCurrentVersion()}");
+        return h;
+    }
+
+    /// <summary>
+    /// Охирги релизни текширади. true — янги версия бор.
+    /// GitHub API битта IP учун соатига 60 сўров беради (умумий IP'да тез тугайди),
+    /// шунинг учун версияни лимитсиз releases/latest редиректидан оламиз.
+    /// </summary>
     public async Task<bool> CheckAsync()
     {
         if (State is Phase.Checking or Phase.Downloading) return false;
         Set(Phase.Checking);
         try
         {
-            using var resp = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
-            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            using var resp = await NoRedirect.GetAsync($"https://github.com/{Repo}/releases/latest");
+            string? location = resp.Headers.Location?.ToString();
+            if ((int)resp.StatusCode is < 300 or >= 400 || location == null || !location.Contains("/releases/tag/"))
             {
                 LastCheck = DateTime.Now;
                 Set(Phase.UpToDate); // ҳали релиз йўқ
                 return false;
             }
-            resp.EnsureSuccessStatusCode();
-            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            var root = doc.RootElement;
 
-            string tag = root.GetProperty("tag_name").GetString() ?? "";
+            string tag = Uri.UnescapeDataString(location[(location.LastIndexOf('/') + 1)..]);
             if (!Version.TryParse(tag.TrimStart('v', 'V'), out var latest))
                 throw new InvalidOperationException("tag: " + tag);
 
-            _assetUrl = null;
-            _assetDigest = null;
-            foreach (var a in root.GetProperty("assets").EnumerateArray())
-            {
-                string name = a.GetProperty("name").GetString() ?? "";
-                if (!name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase)) continue;
-                _assetUrl = a.GetProperty("browser_download_url").GetString();
-                if (a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String)
-                    _assetDigest = d.GetString();
-                break;
-            }
-
-            LatestVersion = latest.ToString(3);
-            Notes = root.TryGetProperty("body", out var b) ? b.GetString() : null;
+            string ver = latest.ToString(3);
+            string asset = $"GameMOD-{ver}-win-x64.zip";
+            _assetUrl = $"https://github.com/{Repo}/releases/download/{tag}/{asset}";
+            LatestVersion = ver;
+            Notes = null;
             LastCheck = DateTime.Now;
 
-            bool newer = Normalize(latest) > Normalize(Current) && _assetUrl != null;
+            bool newer = Normalize(latest) > Normalize(Current);
+            if (newer) await TryLoadNotesAsync(tag);
             Set(newer ? Phase.Available : Phase.UpToDate);
             return newer;
         }
@@ -108,6 +111,27 @@ public sealed class Updater
             Set(Phase.Error, ex.Message);
             return false;
         }
+    }
+
+    /// <summary>Релиз ёзуви — API орқали, лимит тугаган бўлса шунчаки кўрсатилмайди.</summary>
+    private async Task TryLoadNotesAsync(string tag)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(
+                await Http.GetStringAsync($"https://api.github.com/repos/{Repo}/releases/tags/{tag}"));
+            Notes = doc.RootElement.TryGetProperty("body", out var b) ? b.GetString() : null;
+        }
+        catch { }
+    }
+
+    /// <summary>Релиздаги .sha256 файлидан кутилаётган хешни олади.</summary>
+    private async Task<string> ExpectedHashAsync()
+    {
+        string text = await Http.GetStringAsync(_assetUrl + ".sha256");
+        string hash = text.Trim().Split(' ', '\t', '\r', '\n')[0];
+        if (hash.Length != 64) throw new InvalidDataException("bad .sha256 file");
+        return hash;
     }
 
     private static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
@@ -144,12 +168,12 @@ public sealed class Updater
                 }
             }
 
-            // GitHub ҳар бир файл учун SHA-256 беради — юклангани бузилмаганини текширамиз.
-            if (_assetDigest?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true)
+            // Юклангани бузилмаганини (ва релиздаги файлнинг ўзи эканини) SHA-256 билан текширамиз.
+            string expected = await ExpectedHashAsync();
+            await using (var fs = File.OpenRead(zip))
             {
-                await using var fs = File.OpenRead(zip);
                 string hash = Convert.ToHexString(await SHA256.HashDataAsync(fs));
-                if (!hash.Equals(_assetDigest[7..], StringComparison.OrdinalIgnoreCase))
+                if (!hash.Equals(expected, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("SHA-256 mismatch");
             }
 
