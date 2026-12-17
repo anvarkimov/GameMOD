@@ -122,8 +122,10 @@ public sealed class MainForm : Form
             core.Settings.IsZoomControlEnabled = false;
             core.SetVirtualHostNameToFolderMapping("app.gamemod", Path.Combine(AppContext.BaseDirectory, "ui"),
                 CoreWebView2HostResourceAccessKind.Deny);
+            // DenyCors: app.gamemod саҳифаси <img> орқали кўрсата олади (Deny буни ҳам блоклайди),
+            // лекин fetch/XHR билан ўқий олмайди.
             core.SetVirtualHostNameToFolderMapping("data.gamemod", GpuInfo.DataDir,
-                CoreWebView2HostResourceAccessKind.Deny);
+                CoreWebView2HostResourceAccessKind.DenyCors);
             core.WebMessageReceived += OnWebMessage;
             core.NavigationCompleted += (_, _) => { _webReady = true; PushState(); };
             core.Navigate("https://app.gamemod/index.html");
