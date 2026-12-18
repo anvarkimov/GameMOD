@@ -1,13 +1,50 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace GameMOD;
 
 /// <summary>Созламалар — exe ёнидаги gamemod.json файлида сақланади.</summary>
+public sealed class UndervoltProfile
+{
+    /// <summary>Фақат кўриш учун: қайси карта эканини json'да билиш осон бўлсин.</summary>
+    public string Name { get; set; } = "";
+    public bool Enabled { get; set; }
+    public int OffsetMHz { get; set; }
+    /// <summary>null — картанинг ўз максимуми.</summary>
+    public int? MaxClockMHz { get; set; }
+}
+
 public sealed class Settings
 {
-    public bool UndervoltEnabled { get; set; } = true;
-    public int CoreOffsetMHz { get; set; } = 90;     // Afterburner'даги +90
-    public int MaxClockMHz { get; set; } = 1875;     // 1875 MHz @ 925 mV
+    /// <summary>
+    /// Андервольт ҳар бир видеокарта учун алоҳида (калит — NVML GPU UUID).
+    /// Карта алмашса, эски созлама янги картага қўлланмайди.
+    /// </summary>
+    public Dictionary<string, UndervoltProfile> Undervolt { get; set; } = new();
+
+    // 1.1.2 гача битта умумий андервольт сақланарди. Улар фақат ўқилади ва
+    // ҳозирги видеокартага кўчирилади (MigrateUndervolt), кейин файлдан ўчади.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? UndervoltEnabled { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CoreOffsetMHz { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? MaxClockMHz { get; set; }
+
+    /// <summary>Эски умумий андервольтни шу картага боғлайди. true — нимадир кўчирилди.</summary>
+    public bool MigrateUndervolt(string gpuId, string gpuName)
+    {
+        if (UndervoltEnabled == null && CoreOffsetMHz == null && MaxClockMHz == null) return false;
+        if (!Undervolt.ContainsKey(gpuId))
+            Undervolt[gpuId] = new UndervoltProfile
+            {
+                Name = gpuName,
+                Enabled = UndervoltEnabled ?? false,
+                OffsetMHz = CoreOffsetMHz ?? 0,
+                MaxClockMHz = MaxClockMHz,
+            };
+        UndervoltEnabled = null;
+        CoreOffsetMHz = null;
+        MaxClockMHz = null;
+        return true;
+    }
 
     /// <summary>null — автоматик, акс ҳолда фоиз.</summary>
     public int? GpuFanPercent { get; set; }

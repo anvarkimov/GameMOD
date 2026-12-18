@@ -36,6 +36,13 @@ public sealed class MainForm : Form
     private string _uvStatus = "";   // off | applied | error | nodriver
     private string _uvError = "";
     private int? _uvReadOffset;
+    private bool _exiting;        // true — трейдаги «Чиқиш» ёки янгиланиш: ростдан ёпилади
+    private bool _toTrayHintShown; // «трейда ишлаяпти» хабари бир марта кўрсатилади
+    private bool _uvNewGpu; // бошқа картага созланган андервольт бор, бу карта учун эса йўқ
+
+    /// <summary>Шу видеокартанинг андервольт созламаси (йўқ бўлса null).</summary>
+    private UndervoltProfile? UvProfile =>
+        _uv.GpuId != null && _settings.Undervolt.TryGetValue(_uv.GpuId, out var p) ? p : null;
     private string? _imageVersion;
     private bool _autostart = Autostart.IsEnabled(); // schtasks'ни ҳар сонияда чақирмаслик учун
 
@@ -64,7 +71,7 @@ public sealed class MainForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add(_trayGameMode);
         _trayOpen = new ToolStripMenuItem("", null, (_, _) => ShowFromTray());
-        _trayExit = new ToolStripMenuItem("", null, (_, _) => Close());
+        _trayExit = new ToolStripMenuItem("", null, (_, _) => ExitApp());
         menu.Items.Add(_trayOpen);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_trayExit);
@@ -81,7 +88,12 @@ public sealed class MainForm : Form
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
 
-        ApplyUndervolt();
+        if (_uv.Available && _uv.GpuId != null)
+        {
+            if (_settings.MigrateUndervolt(_uv.GpuId, _uv.GpuName)) _settings.Save();
+            _uvNewGpu = UvProfile == null && _settings.Undervolt.Count > 0;
+        }
+        ApplyUndervolt(userAction: false);
         Tick();
 
         // --- Янгиланишлар: 20 сониядан кейин, кейин ҳар 6 соатда ---
@@ -159,11 +171,16 @@ public sealed class MainForm : Form
                 break;
 
             case "undervolt":
-                _settings.UndervoltEnabled = (bool?)msg["enabled"] ?? _settings.UndervoltEnabled;
-                _settings.CoreOffsetMHz = Math.Clamp((int?)msg["offset"] ?? _settings.CoreOffsetMHz, -300, 300);
-                _settings.MaxClockMHz = Math.Clamp((int?)msg["max"] ?? _settings.MaxClockMHz, 600, 2200);
+                if (!_uv.Available || _uv.GpuId == null) break;
+                var prof = UvProfile ?? new UndervoltProfile { Name = _uv.GpuName };
+                prof.Enabled = (bool?)msg["enabled"] ?? prof.Enabled;
+                prof.OffsetMHz = Math.Clamp((int?)msg["offset"] ?? prof.OffsetMHz, -300, 300);
+                prof.MaxClockMHz = Math.Clamp((int?)msg["max"] ?? prof.MaxClockMHz ?? _uv.MaxSupportedMHz,
+                    600, Math.Max(2200, _uv.MaxSupportedMHz));
+                _settings.Undervolt[_uv.GpuId] = prof;
+                _uvNewGpu = false;
                 _settings.Save();
-                ApplyUndervolt();
+                ApplyUndervolt(userAction: true);
                 break;
 
             case "autostart":
@@ -247,7 +264,7 @@ public sealed class MainForm : Form
     {
         if (!await _updater.DownloadAsync()) return;
         _updater.LaunchInstaller(restartInTray: !Visible);
-        Close(); // скрипт шу жараён ёпилишини кутиб, файлларни алмаштиради ва қайта очади
+        ExitApp(); // скрипт шу жараён ёпилишини кутиб, файлларни алмаштиради ва қайта очади
     }
 
     // ---------------- Бошқарув ----------------
@@ -284,7 +301,11 @@ public sealed class MainForm : Form
         _fans.SetGroup(FanGroup.Case, _settings.CaseFanPercent);
     }
 
-    private void ApplyUndervolt()
+    /// <param name="userAction">
+    /// Фойдаланувчи ўчирганда картани стандартга қайтарамиз. Ишга тушганда эса созланмаган
+    /// картага тегмаймиз — бошқа дастурда (масалан Afterburner) қилинган созламани бузмаслик учун.
+    /// </param>
+    private void ApplyUndervolt(bool userAction)
     {
         _uvError = "";
         _uvReadOffset = null;
@@ -294,9 +315,10 @@ public sealed class MainForm : Form
             _uvError = _uv.Error ?? "";
             return;
         }
-        if (_settings.UndervoltEnabled)
+        var prof = UvProfile;
+        if (prof is { Enabled: true })
         {
-            if (_uv.Apply(_settings.CoreOffsetMHz, (uint)_settings.MaxClockMHz))
+            if (_uv.Apply(prof.OffsetMHz, (uint)(prof.MaxClockMHz ?? _uv.MaxSupportedMHz)))
             {
                 _uvStatus = "applied";
                 _uvReadOffset = _uv.CurrentOffset();
@@ -309,7 +331,7 @@ public sealed class MainForm : Form
         }
         else
         {
-            _uv.Reset();
+            if (userAction) _uv.Reset();
             _uvStatus = "off";
         }
     }
@@ -394,9 +416,10 @@ public sealed class MainForm : Form
             groups = new { gpu = _settings.GpuFanPercent, @case = _settings.CaseFanPercent },
             undervolt = new
             {
-                enabled = _settings.UndervoltEnabled,
-                offset = _settings.CoreOffsetMHz,
-                max = _settings.MaxClockMHz,
+                enabled = UvProfile?.Enabled ?? false,
+                offset = UvProfile?.OffsetMHz ?? 0,
+                max = UvProfile?.MaxClockMHz ?? _uv.MaxSupportedMHz,
+                newGpu = _uvNewGpu,
                 status = _uvStatus,
                 error = _uvError,
                 readOffset = _uvReadOffset,
@@ -437,8 +460,29 @@ public sealed class MainForm : Form
         PushState();
     }
 
+    /// <summary>Дастурни тўлиқ ёпади (фақат трей менюсидан ва янгиланишда).</summary>
+    private void ExitApp()
+    {
+        _exiting = true;
+        Close();
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        // ✕ тугмаси (ва Alt+F4) ойнани трейга яширади. Windows ўчаётганда эса оддий ёпилади.
+        if (!_exiting && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            ShowInTaskbar = false;
+            if (!_toTrayHintShown)
+            {
+                _toTrayHintShown = true;
+                _tray.ShowBalloonTip(5000, Lang.T("toTrayTitle"), Lang.T("toTrayText"), ToolTipIcon.Info);
+            }
+            return;
+        }
+
         _timer.Stop();
         _updateTimer.Stop();
         _tray.Visible = false;

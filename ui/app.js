@@ -33,8 +33,9 @@ const I18N = {
     uvPending: "Ўзгарди — 1 сониядан кейин қўлланади…",
     uvApplied: (o, m) => `Қўлланди: драйверда ${o} MHz, макс ${m} MHz`,
     uvOff: "Ўчиқ — видеокарта стандарт режимда",
+    uvNewGpu: "Янги видеокарта топилди — андервольт ўчирилди. Аввалги карта созламаси унга қўлланмайди: бу карта учун қийматларни қайтадан танланг.",
     uvError: (e) => `Қўйиб бўлмади: ${e}`, uvNoDriver: (e) => `NVIDIA драйвери топилмади: ${e}`,
-    footer: "Ёпилганда кулерлар автоматик режимга қайтади. Андервольт эса қолади.",
+    footer: "✕ ойнани трейга яширади. Трейдан «Чиқиш» қилинганда кулерлар автоматик режимга қайтади, андервольт эса қолади.",
   },
   ru: {
     settings: "Настройки", language: "Язык", theme: "Тема",
@@ -60,8 +61,9 @@ const I18N = {
     uvPending: "Изменено — применится через 1 секунду…",
     uvApplied: (o, m) => `Применено: в драйвере ${o} MHz, макс ${m} MHz`,
     uvOff: "Выключен — видеокарта в стандартном режиме",
+    uvNewGpu: "Обнаружена новая видеокарта — андервольт выключен. Настройки прежней карты к ней не применяются: подберите значения для этой карты заново.",
     uvError: (e) => `Не удалось применить: ${e}`, uvNoDriver: (e) => `Драйвер NVIDIA не найден: ${e}`,
-    footer: "При закрытии вентиляторы возвращаются в автоматический режим. Андервольт остаётся.",
+    footer: "✕ сворачивает окно в трей. При «Выходе» из трея вентиляторы возвращаются в автоматический режим, андервольт остаётся.",
   },
   en: {
     settings: "Settings", language: "Language", theme: "Theme",
@@ -87,8 +89,9 @@ const I18N = {
     uvPending: "Changed — applying in 1 second…",
     uvApplied: (o, m) => `Applied: driver reports ${o} MHz, max ${m} MHz`,
     uvOff: "Off — the card runs at stock settings",
+    uvNewGpu: "New graphics card detected — undervolt is off. The previous card's settings are not applied to it: pick values for this card again.",
     uvError: (e) => `Could not apply: ${e}`, uvNoDriver: (e) => `NVIDIA driver not found: ${e}`,
-    footer: "When closed, fans go back to automatic mode. The undervolt stays.",
+    footer: "✕ hides the window to the tray. After Exit from the tray, fans go back to automatic mode; the undervolt stays.",
   },
 };
 let lang = "uz";
@@ -433,12 +436,12 @@ function render(s) {
   if (!editing) {
     $("uvOffset").value = uv.offset;
     $("uvMax").value = uv.max;
-    const ok = uv.status === "applied" || uv.status === "off";
+    const ok = (uv.status === "applied" || uv.status === "off") && !uv.newGpu;
     const sign = (v) => (v > 0 ? "+" : "") + v;
     $("uvStatus").className = "uv-status " + (ok ? "ok" : "err");
     $("uvStatus").textContent =
       uv.status === "applied" ? t("uvApplied")(sign(uv.readOffset ?? uv.offset), uv.max)
-      : uv.status === "off" ? t("uvOff")
+      : uv.status === "off" ? t(uv.newGpu ? "uvNewGpu" : "uvOff")
       : uv.status === "nodriver" ? t("uvNoDriver")(uv.error)
       : t("uvError")(uv.error);
   }

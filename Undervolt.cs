@@ -33,6 +33,9 @@ public sealed class Undervolt : IDisposable
     [DllImport(Nvml)] private static extern int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
     [DllImport(Nvml)] private static extern int nvmlDeviceSetGpuLockedClocks(IntPtr device, uint minMHz, uint maxMHz);
     [DllImport(Nvml)] private static extern int nvmlDeviceResetGpuLockedClocks(IntPtr device);
+    [DllImport(Nvml)] private static extern int nvmlDeviceGetUUID(IntPtr device, byte[] uuid, uint length);
+    [DllImport(Nvml)] private static extern int nvmlDeviceGetName(IntPtr device, byte[] name, uint length);
+    [DllImport(Nvml)] private static extern int nvmlDeviceGetMaxClockInfo(IntPtr device, int type, out uint mhz);
 
     private readonly IntPtr _nvGpu;
     private readonly IntPtr _nvmlDev;
@@ -41,6 +44,12 @@ public sealed class Undervolt : IDisposable
 
     public string? Error { get; private set; }
     public bool Available => _ok;
+
+    /// <summary>Видеокартанинг ўзгармас идентификатори (GPU-xxxxxxxx-…), ҳар бир нусха учун ҳар хил.</summary>
+    public string? GpuId { get; }
+    public string GpuName { get; } = "";
+    /// <summary>Картанинг максимал графика частотаси (MHz).</summary>
+    public int MaxSupportedMHz { get; } = 2100;
 
     public Undervolt()
     {
@@ -56,12 +65,27 @@ public sealed class Undervolt : IDisposable
 
             NvmlCheck(nvmlInit_v2(), "nvmlInit");
             NvmlCheck(nvmlDeviceGetHandleByIndex_v2(0, out _nvmlDev), "nvmlGetHandle");
+            GpuId = ReadString(nvmlDeviceGetUUID);
+            GpuName = ReadString(nvmlDeviceGetName) ?? "";
+            if (nvmlDeviceGetMaxClockInfo(_nvmlDev, 0 /* NVML_CLOCK_GRAPHICS */, out uint max) == 0 && max > 0)
+                MaxSupportedMHz = (int)max;
+            if (string.IsNullOrEmpty(GpuId)) throw new InvalidOperationException("GPU UUID ўқилмади");
             _ok = true;
         }
         catch (Exception ex)
         {
             Error = ex.Message;
         }
+    }
+
+    private delegate int NvmlStringFn(IntPtr device, byte[] buffer, uint length);
+
+    private string? ReadString(NvmlStringFn fn)
+    {
+        var buf = new byte[128];
+        if (fn(_nvmlDev, buf, (uint)buf.Length) != 0) return null;
+        int len = Array.IndexOf(buf, (byte)0);
+        return System.Text.Encoding.ASCII.GetString(buf, 0, len < 0 ? buf.Length : len);
     }
 
     /// <summary>Андервольтни қўяди: график +offsetMHz га сурилади, частота maxMHz дан ошмайди.</summary>

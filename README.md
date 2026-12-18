@@ -8,7 +8,7 @@ Windows учун кулерлар ва видеокарта андервольт
 
 - **Game Mode**: битта тугма билан видеокарта ва корпусдаги ҳамма кулерлар 100% да айланади.
 - Видеокарта ва корпус кулерлари учун алоҳида тезлик: Авто, 30/50/70/100% ёки ползунок.
-- **GPU андервольти** (NVIDIA): частота силжиши ва максимал частота. MSI Afterburner'даги эгри чизиқ ўрнига ишлатилади. Рақамни ўзгартирсангиз, ўзи қўлланади.
+- **GPU андервольти** (NVIDIA): частота силжиши ва максимал частота. MSI Afterburner'даги эгри чизиқ ўрнига ишлатилади. Рақамни ўзгартирсангиз, ўзи қўлланади. Бошида ўчиқ бўлади ва ҳар бир видеокарта учун алоҳида сақланади: карта алмашса, эски созлама янги картага қўлланмайди.
 - Трей, Windows билан бирга ишга тушиш, 5 та ранг темаси, учта тил: ўзбек, рус ва инглиз.
 - Дастурнинг ўзидан GitHub Releases орқали янгиланади.
 
@@ -36,7 +36,7 @@ Fan and GPU undervolt control for Windows.
 
 - **Game Mode**: one button runs every GPU and case fan at 100%.
 - Separate speed for GPU fans and case fans.
-- **GPU undervolt** (NVIDIA): clock offset and max clock, applied automatically.
+- **GPU undervolt** (NVIDIA): clock offset and max clock, applied automatically. Off by default and saved per graphics card, so a new card never gets the old card's values.
 - Tray, start with Windows, 5 colour themes, Uzbek / Russian / English.
 - Updates itself from GitHub Releases.
 
